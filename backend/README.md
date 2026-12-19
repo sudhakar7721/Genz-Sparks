@@ -1,4 +1,4 @@
-# EduNexa V12 — Complete FastAPI + SQLite Backend
+# EduNexa V12 — FastAPI + MySQL Backend
 
 This package is the completed backend for the EduNexa academic management system.
 
@@ -6,6 +6,7 @@ This package is the completed backend for the EduNexa academic management system
 
 - Windows 10/11
 - Python 3.12 recommended
+- MySQL 8+ server
 - VS Code (recommended)
 
 ## 2. Run on Windows
@@ -16,6 +17,9 @@ Open Command Prompt in this folder:
 py -m venv .venv
 .venv\Scripts\activate
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env.local
+# Set MYSQL_PASSWORD and other MySQL settings in .env.local before running.
+python ..\database\sqlite_to_mysql.py
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -124,9 +128,15 @@ The frontend can show Student / Faculty / Management at the top level. When Facu
 
 ## 5. Database
 
-SQLite database is automatically created at:
+The API uses the MySQL database configured in `.env.local` (which overrides `.env`):
+
+`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE`
+
+Create the target MySQL database before the first migration. The migration utility copies existing SQLite data from:
 
 `data/edunexa.db`
+
+It refuses to run if the target database already contains tables and verifies copied row counts. Back up the SQLite file before migration; the file is retained as the source backup.
 
 Uploads are stored at:
 
@@ -136,11 +146,11 @@ The database schema is in:
 
 `app/schema.sql`
 
-Initialization and demo-data creation:
+Database seeding after migration:
 
 `app/init_db.py`
 
-To reset the database to demo data:
+Do not reset or rerun the migration against a populated target database.
 
 ```bat
 python scripts/reset_database.py

@@ -1,12 +1,10 @@
 
-from pathlib import Path
-import sqlite3
 import json
 
-from .config import DB_PATH, UPLOAD_DIR
+from .config import DB_ENGINE, DB_PATH, UPLOAD_DIR
+from .db import connect
 from .security import hash_password
 
-SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 ACCOUNTS_FILE = DB_PATH.parent / "login_accounts.json"
 
 # The supplied Login Details PDF defines the 77 authoritative accounts.
@@ -18,64 +16,6 @@ LEGACY_MAP = {
     "hod@edunexa.com": "dr.anand.kumar@hod.com",
     "admin@edunexa.com": "dr.ravi.chandran@admin.com",
 }
-
-
-def ensure_column(c, table, column, definition):
-    cols = {
-        r[1] for r in c.execute(
-            f"PRAGMA table_info({table})"
-        ).fetchall()
-    }
-
-    if column not in cols:
-        c.execute(
-            f"ALTER TABLE {table} ADD COLUMN {column} {definition}"
-        )
-
-
-def migrate(c):
-    c.execute("""CREATE TABLE IF NOT EXISTS assessment_views(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        item_type TEXT NOT NULL CHECK(item_type IN('test','assignment')),
-        item_id INTEGER NOT NULL,
-        viewed_at TEXT DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE(student_id,item_type,item_id))""")
-
-    c.execute(
-        "CREATE INDEX IF NOT EXISTS idx_assessment_views_item "
-        "ON assessment_views(item_type,item_id)"
-    )
-
-    ensure_column(c, "classes", "section", "TEXT")
-    ensure_column(c, "classes", "class_adviser_id", "INTEGER")
-    ensure_column(c, "faculty_profiles", "is_mentor", "INTEGER DEFAULT 0")
-
-    c.execute("""CREATE TABLE IF NOT EXISTS student_staff_assignments(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
-        class_adviser_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-        mentor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-        CHECK(class_adviser_id IS NULL OR mentor_id IS NULL OR class_adviser_id <> mentor_id)
-    )""")
-
-    ensure_column(c, "feedbacks", "response", "TEXT")
-    ensure_column(c, "feedbacks", "responded_by", "INTEGER")
-    ensure_column(c, "feedbacks", "responded_at", "TEXT")
-
-    c.execute("""CREATE TABLE IF NOT EXISTS faculty_attendance(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        faculty_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-        date TEXT NOT NULL,
-        status TEXT NOT NULL,
-        check_in_time TEXT,
-        check_out_time TEXT,
-        remarks TEXT,
-        marked_by INTEGER,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE(faculty_id, date))""")
 
 
 def load_accounts():
@@ -543,14 +483,15 @@ def seed():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-    c = sqlite3.connect(DB_PATH)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA foreign_keys=ON")
+    if DB_ENGINE != "mysql":
+        raise RuntimeError(
+            f"Unsupported database engine: {DB_ENGINE}. "
+            "The application is configured for MySQL."
+        )
+
+    c = connect()
 
     try:
-        c.executescript(SCHEMA)
-        migrate(c)
-
         # Preserve existing accounts and their password hashes
         # if all 77 accounts already exist.
         existing_count = c.execute(

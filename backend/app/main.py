@@ -1,5 +1,5 @@
 from pathlib import Path
-import shutil,uuid,json,sqlite3
+import shutil,uuid,json
 from fastapi import FastAPI,Depends,HTTPException,UploadFile,File,Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -16,6 +16,7 @@ import bcrypt
 from jose import jwt
 
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from mysql.connector.errors import IntegrityError
 
 from .config import SECRET_KEY
 
@@ -117,7 +118,9 @@ class Company(BaseModel): company_name:str; industry:str|None=None; location:str
 @app.get('/')
 def root(): return {'app':'EduNexa V12','status':'online','docs':'/docs','api':'/api'}
 @app.get('/api/health')
-def health(): return {'status':'ok'}
+def health():
+ with get_db() as db: db.execute('SELECT 1')
+ return {'status':'ok','database':'mysql'}
 def clean(row): return None if row is None else {k:v for k,v in row.items() if k!='password_hash'}
 def enriched_user(db, user_id):
     return row(db.execute("""SELECT u.*, fp.classes_handled, fp.subjects_handled,
@@ -457,7 +460,7 @@ def create_class(p:dict,u=Depends(roles("hod","management"))):
         try:
             cur=db.execute("""INSERT INTO classes(department_id,name,batch,semester,section,class_adviser_id)
               VALUES(?,?,?,?,?,?)""",(did,name,p.get("batch"),p.get("semester"),p.get("section"),p.get("class_adviser_id")))
-        except sqlite3.IntegrityError as e:
+        except IntegrityError as e:
             raise HTTPException(409,"Class already exists")
     return {"id":cur.lastrowid,"message":"Class created"}
 

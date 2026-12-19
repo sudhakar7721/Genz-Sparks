@@ -151,7 +151,7 @@ The source DB contains 28 application tables:
 - [x] JWT bearer token is sent through the Axios request interceptor.
 - [x] SQLite-to-MySQL data transfer utility created with row-count verification.
 - [ ] Full rewrite of every legacy workflow into native React components.
-- [ ] Switch FastAPI's runtime database adapter from SQLite to MySQL. The supplied API uses raw SQLite connections and SQLite SQL syntax; the migration utility alone does not make the API MySQL-compatible.
+- [x] Switch FastAPI's runtime database adapter to MySQL and translate the existing SQL statements for MySQL.
 - [ ] End-to-end verification against a configured MySQL server and every role/account.
 - [ ] Registration flow in the new React shell; original registration remains in the preserved legacy interface.
 
