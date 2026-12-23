@@ -74,6 +74,36 @@ const roles = [
   }
 ];
 
+const storySlides = [
+  {
+    eyebrow: 'LEARNING, CONNECTED',
+    title: 'Make room for',
+    highlight: 'what comes next.',
+    description:
+      'A more thoughtful space for students to follow classes, build skills and keep their goals in view.',
+    points: ['Academics and assignments', 'Attendance, marks and fees'],
+    icon: GraduationCap
+  },
+  {
+    eyebrow: 'TEACHING, SIMPLIFIED',
+    title: 'Less admin.',
+    highlight: 'More impact.',
+    description:
+      'Bring the everyday tools for teaching and mentoring together in one focused workspace.',
+    points: ['Classes, tests and attendance', 'Mentoring and feedback'],
+    icon: BookOpen
+  },
+  {
+    eyebrow: 'YOUR CAMPUS, IN SYNC',
+    title: 'See the bigger',
+    highlight: 'picture clearly.',
+    description:
+      'Give every campus role a clear starting point, with the right information for the work ahead.',
+    points: ['Role-based workspaces', 'Reports and campus insights'],
+    icon: ChartNoAxesCombined
+  }
+];
+
 const navByRole = {
   student: [
     ['Overview', '/dashboard', LayoutDashboard],
@@ -152,6 +182,7 @@ function Login({ onLogin }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
     if (role === 'student') {
@@ -170,6 +201,18 @@ function Login({ onLogin }) {
       setEmail('admin@edunexa.com');
     }
   }, [role, staff]);
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setActiveSlide((current) => (current + 1) % storySlides.length);
+    }, 5600);
+
+    return () => window.clearInterval(timer);
+  }, [activeSlide]);
 
   async function submit(e) {
     e.preventDefault();
@@ -196,6 +239,8 @@ function Login({ onLogin }) {
     }
   }
 
+  const StoryIcon = storySlides[activeSlide].icon;
+
   return (
     <main className="auth-shell">
       <div className="auth-orb orb-a" />
@@ -218,40 +263,65 @@ function Login({ onLogin }) {
           </div>
         </div>
 
-        <div className="hero-copy">
-          <div className="eyebrow">
-            <Sparkles size={14} />
-            THE CAMPUS, CONNECTED
-          </div>
+        <div className="auth-story">
+          <AnimatePresence mode="wait">
+            <motion.div
+              className="hero-copy"
+              key={activeSlide}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.35 }}
+            >
+              <div className="eyebrow">
+                <StoryIcon size={14} />
+                {storySlides[activeSlide].eyebrow}
+              </div>
 
-          <h1>
-            One platform.
-            <br />
-            <em>Every academic</em>
-            <br />
-            journey.
-          </h1>
+              <h1>
+                {storySlides[activeSlide].title}
+                <br />
+                <em>{storySlides[activeSlide].highlight}</em>
+              </h1>
 
-          <p>
-            Bring learning, teaching and campus operations together
-            in one intelligent experience.
-          </p>
-        </div>
+              <p>{storySlides[activeSlide].description}</p>
 
-        <div className="feature-list">
-          {[
-            ['01', 'Student academic & fee portal'],
-            ['02', 'Faculty tests, assignments & attendance'],
-            ['03', 'Mentor skill dashboard'],
-            ['04', 'Student, adviser & parent notifications'],
-            ['05', 'Management reports & analytics']
-          ].map(([number, text]) => (
-            <div className="feature" key={number}>
-              <span>{number}</span>
-              <b>{text}</b>
-              <CheckCircle2 size={16} />
+              <div className="story-points">
+                {storySlides[activeSlide].points.map((point) => (
+                  <div className="story-point" key={point}>
+                    <CheckCircle2 size={16} />
+                    <span>{point}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+
+          <nav className="story-controls" aria-label="Campus highlights">
+            <div className="story-controls-heading">
+              <span>EXPLORE THE WORKSPACE</span>
+              <span>{String(activeSlide + 1).padStart(2, '0')} / 03</span>
             </div>
-          ))}
+            <div className="story-progress">
+              {storySlides.map((slide, index) => (
+                <button
+                  aria-label={`Show highlight ${index + 1}: ${slide.eyebrow.toLowerCase()}`}
+                  aria-current={activeSlide === index ? 'step' : undefined}
+                  className={`story-progress-item${activeSlide === index ? ' active' : ''}`}
+                  key={slide.eyebrow}
+                  onClick={() => setActiveSlide(index)}
+                  type="button"
+                >
+                  <span className="story-progress-track">
+                    {activeSlide === index && (
+                      <span className="story-progress-fill" key={activeSlide} />
+                    )}
+                  </span>
+                  <span className="story-progress-label">{slide.eyebrow}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
         </div>
 
         <div className="auth-foot">
@@ -279,12 +349,14 @@ function Login({ onLogin }) {
             <p>Choose your workspace to continue.</p>
           </div>
 
-          <div className="role-grid">
+          <div className="role-grid" role="group" aria-label="Select your workspace">
             {roles.map((r) => (
               <button
                 key={r.id}
-                className={'role-card ' + (role === r.id ? 'selected' : '')}
+                aria-pressed={role === r.id}
+                className={`role-card${role === r.id ? ' selected' : ''}`}
                 onClick={() => setRole(r.id)}
+                type="button"
               >
                 <r.icon size={19} />
                 <b>{r.label}</b>
@@ -298,6 +370,7 @@ function Login({ onLogin }) {
               <button
                 className={staff === 'faculty' ? 'active' : ''}
                 onClick={() => setStaff('faculty')}
+                type="button"
               >
                 Faculty Login
               </button>
@@ -305,6 +378,7 @@ function Login({ onLogin }) {
               <button
                 className={staff === 'hod' ? 'active' : ''}
                 onClick={() => setStaff('hod')}
+                type="button"
               >
                 HOD Login
               </button>
@@ -312,12 +386,13 @@ function Login({ onLogin }) {
           )}
 
           <form onSubmit={submit}>
-            <label>Email / ID</label>
+            <label htmlFor="login-email">Email / ID</label>
 
             <div className="input-wrap">
               <UserRound size={17} />
 
               <input
+                id="login-email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 type="text"
@@ -328,7 +403,7 @@ function Login({ onLogin }) {
             </div>
 
             <div className="label-row">
-              <label>Password</label>
+              <label htmlFor="login-password">Password</label>
 
               <a
                 href="#help"
@@ -347,6 +422,7 @@ function Login({ onLogin }) {
               <ShieldCheck size={17} />
 
               <input
+                id="login-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 type={show ? 'text' : 'password'}
@@ -358,6 +434,8 @@ function Login({ onLogin }) {
               <button
                 type="button"
                 className="icon-button"
+                aria-label={show ? 'Hide password' : 'Show password'}
+                aria-pressed={show}
                 onClick={() => setShow(!show)}
               >
                 {show ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -365,10 +443,10 @@ function Login({ onLogin }) {
             </div>
 
             {error && (
-              <div className="error-note">{error}</div>
+              <div className="error-note" role="alert">{error}</div>
             )}
 
-            <button className="primary-btn" disabled={busy}>
+            <button className="primary-btn" disabled={busy} type="submit">
               {busy ? 'Signing you in…' : 'Sign in securely'}
               <ChevronRight size={18} />
             </button>

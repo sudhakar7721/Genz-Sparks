@@ -8,7 +8,7 @@ if defined _OLD_CODEPAGE (
     "%SystemRoot%\System32\chcp.com" 65001 > nul
 )
 
-set "VIRTUAL_ENV=C:\Users\Hi\OneDrive\Documents\GitHub\Genz-Sparks\backend\.venv"
+set "VIRTUAL_ENV=C:\Users\nivie\OneDrive\Attachments\GitHub\Genz-Sparks\backend\.venv"
 
 if not defined PROMPT set PROMPT=$P$G
 
